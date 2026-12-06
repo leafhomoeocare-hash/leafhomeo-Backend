@@ -1270,6 +1270,27 @@ exports.VerifyPhoneOTP = async (req, res) => {
       const isValid = verificationCheck.status === 'approved' || verificationCheck.valid === true;
 
       if (isValid) {
+        // Persist verified mobile on the logged-in user (mobile app calls this endpoint)
+        if (req.user && req.user.id) {
+          const existingMobileUser = await User.findOne({
+            where: {
+              [Op.or]: [{ mobile: formattedMobile }, { mobile: mobile.trim() }],
+              id: { [Op.ne]: req.user.id },
+              isDeleted: false,
+            },
+          });
+
+          if (!existingMobileUser) {
+            const user = await User.findByPk(req.user.id);
+            if (user && !user.isDeleted) {
+              await user.update({
+                mobile: formattedMobile,
+                isPhoneVerified: true,
+              });
+            }
+          }
+        }
+
         return res.status(200).json({
           status: 1,
           message: "Phone number verified successfully",

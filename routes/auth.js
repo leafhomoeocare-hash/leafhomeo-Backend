@@ -22,7 +22,7 @@ router.delete('/truncate-notifications', authmiddleware, authController.Truncate
 router.post('/add-token', authmiddleware, authController.UpdateFcmToken)
 // Phone verification routes
 router.post('/send-phone-otp', authController.SendPhoneOTP);
-router.post('/verify-phone-otp', authController.VerifyPhoneOTP);
+router.post('/verify-phone-otp', authmiddleware, authController.VerifyPhoneOTP);
 // Email verification routes
 router.post('/send-email-otp', authController.SendEmailOTP);
 router.post('/verify-email-otp', authController.VerifyEmailOTP);
