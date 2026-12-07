@@ -47,14 +47,15 @@ exports.handleShiprocketWebhook = async (req, res) => {
 
     if (!/^\d+$/.test(String(appointmentId))) {
       console.log('Invalid appointment ID from webhook:', appointmentId);
-      return res.status(404).json({ status: 0, message: 'Appointment not found' });
+      // Return 200 so Shiprocket does not retry test/dummy payloads
+      return res.status(200).json({ status: 1, message: 'Ignored - invalid order reference' });
     }
 
     const appointment = await Appointment.findByPk(appointmentId);
 
     if (!appointment) {
       console.log('Appointment not found for ID:', appointmentId);
-      return res.status(404).json({ status: 0, message: 'Appointment not found' });
+      return res.status(200).json({ status: 1, message: 'Ignored - appointment not found' });
     }
 
     let updateData = {};
