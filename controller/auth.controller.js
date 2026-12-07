@@ -404,7 +404,7 @@ exports.UpdateProfile = async (req, res) => {
     // All profile fields are mandatory
     const missingFields = [
       ["gender", gender], ["date of birth", dob], ["house number", houseNumber],
-      ["address line 1", addressLine1], ["address line 2", addressLine2],
+      ["address line 1", addressLine1],
       ["landmark", landmark], ["city", city], ["state", state],
       ["pincode", pincode], ["country", country],
     ].filter(([, v]) => !v || !String(v).trim()).map(([k]) => k);
@@ -540,7 +540,7 @@ exports.CompleteProfile = async (req, res) => {
     // All profile fields are mandatory
     const missingFields = [
       ["gender", gender], ["date of birth", dob], ["house number", houseNumber],
-      ["address line 1", addressLine1], ["address line 2", addressLine2],
+      ["address line 1", addressLine1],
       ["landmark", landmark], ["city", city], ["state", state],
       ["pincode", pincode], ["country", country],
     ].filter(([, v]) => !v || !String(v).trim()).map(([k]) => k);
