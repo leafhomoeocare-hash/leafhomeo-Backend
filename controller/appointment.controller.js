@@ -1048,6 +1048,13 @@ exports.AppointmentDetails = async (req, res) => {
 
     console.log("Existing review for appointment", appointment.id, ":", existingReview);
 
+    // Fee charged: any_doctor uses utility table fee, specific doctor uses doctor's consultationFee
+    let consultationFee = appointment.doctor?.consultationFee || null;
+    if (appointment.requestType === "any_doctor") {
+      const utility = await Utility.findOne({ order: [["id", "DESC"]] });
+      consultationFee = utility ? Number(utility.anydoctorFee) : null;
+    }
+
     const doctorData = appointment.doctor
       ? {
           id: appointment.doctor.id,
@@ -1056,7 +1063,7 @@ exports.AppointmentDetails = async (req, res) => {
           specialization: appointment.doctor.specialization,
           qualification: appointment.doctor.qualification,
           experience: appointment.doctor.experience,
-          consultationFee: appointment.doctor.consultationFee,}
+          consultationFee: consultationFee,}
       : null;
 
     const responseData = {
@@ -1069,6 +1076,7 @@ exports.AppointmentDetails = async (req, res) => {
       createdAt: appointment.createdAt,
       acceptedAt: appointment.acceptedAt,
       doctor: doctorData,
+      consultationFee: consultationFee,
       shippingStatus: appointment.shippingStatus,
       trackerId: appointment.trackerId,
       trackingUrl: appointment.trackingUrl,
