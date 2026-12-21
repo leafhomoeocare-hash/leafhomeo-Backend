@@ -359,19 +359,23 @@ exports.getChatHistoryByAppointments = async (req, res) => {
       return res.status(403).json({ status: 0, message: "Unauthorized role" });
     }
 
-    // Get all appointments between this doctor and patient
+    // Get all appointments between this doctor and patient.
+    // Include every status that can carry chat messages - pending and
+    // payment_pending appointments also need a thread, otherwise messages
+    // tagged to them become orphaned and invisible after refresh.
     const appointments = await Appointment.findAll({
       where: {
         patientId: patientId,
         doctorId: doctorId,
-        status: { [Op.in]: ["accepted", "paid", "completed"] }
+        status: { [Op.in]: ["pending", "accepted", "payment_pending", "paid", "completed"] }
       },
       order: [["appointmentDateTime", "ASC"]] // Oldest first
     });
 
-    // Find the most recent appointment that is accepted or paid (current)
+    // Find the most recent active appointment (current) - completed
+    // appointments never count as current
     const currentAppointment = appointments
-      .filter(apt => apt.status === 'accepted' || apt.status === 'paid')
+      .filter(apt => ["pending", "accepted", "payment_pending", "paid"].includes(apt.status))
       .sort((a, b) => new Date(b.appointmentDateTime) - new Date(a.appointmentDateTime))[0];
 
     // For each appointment, fetch the messages
@@ -408,10 +412,15 @@ exports.getChatHistoryByAppointments = async (req, res) => {
       })
     );
 
-    // Also fetch messages without appointmentId (legacy messages)
+    // Also fetch messages without appointmentId (legacy messages) and
+    // messages tagged to appointments not in the list above (orphans)
+    const knownAppointmentIds = appointments.map(a => a.id);
     const legacyMessages = await ChatMessage.findAll({
       where: {
-        appointmentId: null,
+        [Op.or]: [
+          { appointmentId: null },
+          { appointmentId: { [Op.notIn]: knownAppointmentIds } }
+        ],
         [Op.or]: [
           { senderId: currentUserId, receiverId: numericOtherUserId },
           { senderId: numericOtherUserId, receiverId: currentUserId }
