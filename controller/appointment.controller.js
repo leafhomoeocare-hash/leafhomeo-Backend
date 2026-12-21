@@ -1207,13 +1207,17 @@ exports.SubmitConsultation = async (req, res) => {
       callDuration
     } = req.body;
 
+    const isDraft = req.body.isDraft === 'true' || req.body.isDraft === true || req.body.isDraft === '1';
+
     console.log('Submit consultation request body:', req.body);
     console.log('Files:', req.files);
 
-    if (!appointmentId || !chiefComplaints) {
+    if (!appointmentId || (!isDraft && !chiefComplaints)) {
       return res.status(400).json({
         status: 0,
-        message: "Appointment ID and chief complaints are required",
+        message: isDraft
+          ? "Appointment ID is required"
+          : "Appointment ID and chief complaints are required",
       });
     }
 
@@ -1280,6 +1284,14 @@ exports.SubmitConsultation = async (req, res) => {
       where: { appointmentId }
     });
 
+    // Submitted consultations are final - no further edits allowed
+    if (existingConsultation && existingConsultation.status === 'submitted') {
+      return res.status(400).json({
+        status: 0,
+        message: "Consultation already submitted and cannot be edited",
+      });
+    }
+
     if (existingConsultation) {
       // Merge existing screenshots with new ones
       let allScreenshots = [...existingScreenshots];
@@ -1311,6 +1323,7 @@ exports.SubmitConsultation = async (req, res) => {
         perception: perception || existingConsultation.perception,
         screenshots: allScreenshots.length > 0 ? JSON.stringify(allScreenshots) : null,
         callDuration: callDuration || existingConsultation.callDuration,
+        status: isDraft ? 'draft' : 'submitted',
       });
 
       // Return updated consultation with patient details
@@ -1370,6 +1383,7 @@ exports.SubmitConsultation = async (req, res) => {
       perception: perception || null,
       screenshots: screenshotPaths.length > 0 ? JSON.stringify(screenshotPaths) : null,
       callDuration: callDuration || null,
+      status: isDraft ? 'draft' : 'submitted',
     });
 
     // Return consultation with patient details for admin

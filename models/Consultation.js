@@ -115,6 +115,11 @@ const Consultation = sequelize.define(
       allowNull: true,
       comment: "Duration in seconds",
     },
+    status: {
+      type: DataTypes.ENUM("draft", "submitted"),
+      allowNull: false,
+      defaultValue: "submitted",
+    },
   },
   {
     tableName: "consultations",
