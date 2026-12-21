@@ -16,6 +16,10 @@ const transporter = nodemailer.createTransport({
 });
 
 const sendEmail = async ({ to, subject, html }) => {
+  if (!to) {
+    console.log("Skipping email - no recipient address");
+    return;
+  }
   try {
     await transporter.sendMail({
       from: process.env.EMAIL_FROM || 'noreply@leafhomeo.com',
