@@ -440,8 +440,7 @@ exports.UpcomingAppointments = async (req, res) => {
           [Op.notIn]: [
             "cancelled",
             "completed",
-            "rejected",
-            "pending"
+            "rejected"
           ]
         }
 
