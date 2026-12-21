@@ -931,27 +931,16 @@ exports.sendMessage = async (req, res) => {
       });
     }
 
-    // Doctor <-> Patient chat requires an active paid appointment.
-    // Completed/cancelled appointments don't count - chat re-enables
-    // only when a new appointment is paid. Admin chats unrestricted.
+    // Patient -> Doctor chat requires an active paid appointment.
+    // Doctor -> Patient messages are always allowed. Admin chats unrestricted.
     const receiverUser = await User.findByPk(parseInt(receiverId, 10), { attributes: ["id", "role"] });
-    const isDoctorPatientChat =
-      (req.user.role === "doctor" && receiverUser?.role === "patient") ||
-      (req.user.role === "patient" && receiverUser?.role === "doctor");
+    const isPatientToDoctor = req.user.role === "patient" && receiverUser?.role === "doctor";
 
-    if (isDoctorPatientChat) {
-      let patientId, doctorId;
-      if (req.user.role === "patient") {
-        const patient = await Patient.findOne({ where: { userId: currentUserId } });
-        const doctor = await Doctor.findOne({ where: { userId: parseInt(receiverId, 10) } });
-        patientId = patient?.id;
-        doctorId = doctor?.id;
-      } else {
-        const doctor = await Doctor.findOne({ where: { userId: currentUserId } });
-        const patient = await Patient.findOne({ where: { userId: parseInt(receiverId, 10) } });
-        doctorId = doctor?.id;
-        patientId = patient?.id;
-      }
+    if (isPatientToDoctor) {
+      const patient = await Patient.findOne({ where: { userId: currentUserId } });
+      const doctor = await Doctor.findOne({ where: { userId: parseInt(receiverId, 10) } });
+      const patientId = patient?.id;
+      const doctorId = doctor?.id;
 
       const activeAppointment = patientId && doctorId
         ? await Appointment.findOne({
