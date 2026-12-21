@@ -932,23 +932,33 @@ exports.sendMessage = async (req, res) => {
     }
 
     // Patient -> Doctor chat requires an active paid appointment.
-    // Doctor -> Patient messages are always allowed. Admin chats unrestricted.
+    // Doctor -> Patient chat requires an active (non-completed) appointment.
+    // Once all appointments are completed/cancelled/rejected, chat closes
+    // for both until a new appointment is created. Admin chats unrestricted.
     const receiverUser = await User.findByPk(parseInt(receiverId, 10), { attributes: ["id", "role"] });
     const isPatientToDoctor = req.user.role === "patient" && receiverUser?.role === "doctor";
+    const isDoctorToPatient = req.user.role === "doctor" && receiverUser?.role === "patient";
 
-    if (isPatientToDoctor) {
-      const patient = await Patient.findOne({ where: { userId: currentUserId } });
-      const doctor = await Doctor.findOne({ where: { userId: parseInt(receiverId, 10) } });
-      const patientId = patient?.id;
-      const doctorId = doctor?.id;
+    if (isPatientToDoctor || isDoctorToPatient) {
+      let patientId, doctorId;
+      if (req.user.role === "patient") {
+        const patient = await Patient.findOne({ where: { userId: currentUserId } });
+        const doctor = await Doctor.findOne({ where: { userId: parseInt(receiverId, 10) } });
+        patientId = patient?.id;
+        doctorId = doctor?.id;
+      } else {
+        const doctor = await Doctor.findOne({ where: { userId: currentUserId } });
+        const patient = await Patient.findOne({ where: { userId: parseInt(receiverId, 10) } });
+        doctorId = doctor?.id;
+        patientId = patient?.id;
+      }
 
+      const whereBase = { patientId, doctorId };
       const activeAppointment = patientId && doctorId
         ? await Appointment.findOne({
-            where: {
-              patientId,
-              doctorId,
-              status: "paid"
-            },
+            where: isPatientToDoctor
+              ? { ...whereBase, status: "paid" }
+              : { ...whereBase, status: ["pending", "accepted", "payment_pending", "paid"] },
             order: [["appointmentDateTime", "DESC"]]
           })
         : null;
@@ -956,7 +966,9 @@ exports.sendMessage = async (req, res) => {
       if (!activeAppointment) {
         return res.status(403).json({
           status: 0,
-          message: "Chat is only available when an appointment payment is completed"
+          message: isPatientToDoctor
+            ? "Chat is only available when an appointment payment is completed"
+            : "Chat is closed - no active appointment with this patient"
         });
       }
     }

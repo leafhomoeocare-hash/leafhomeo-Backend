@@ -110,6 +110,28 @@ const initSocket = (server) => {
               }
             }
           }
+        } else if (socket.user.role === "doctor") {
+          // Doctor can message patient without payment, but only while an
+          // appointment is active (not completed/cancelled/rejected)
+          const receiverUser = await User.findByPk(numericReceiverId);
+          if (receiverUser && receiverUser.role === "patient") {
+            const doctor = await Doctor.findOne({ where: { userId } });
+            const patient = await Patient.findOne({ where: { userId: numericReceiverId } });
+
+            if (doctor && patient) {
+              const activeAppointment = await Appointment.findOne({
+                where: {
+                  patientId: patient.id,
+                  doctorId: doctor.id,
+                  status: ["pending", "accepted", "payment_pending", "paid"]
+                }
+              });
+              if (!activeAppointment) {
+                if (callback) callback({ status: 0, error: "Chat is closed - no active appointment with this patient" });
+                return;
+              }
+            }
+          }
         } else if (socket.user.role === "admin") {
           // Admin can send messages to anyone without restrictions
           console.log("Admin sending message - no restrictions");
