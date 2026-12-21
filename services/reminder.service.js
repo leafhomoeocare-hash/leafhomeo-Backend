@@ -2,6 +2,7 @@ const { Appointment, Patient, Doctor, Notification, User ,Payment} = require('..
 const { Op } = require('sequelize');
 const nodemailer = require('nodemailer');
 const admin = require('../config/firebase');
+const doctorEmailService = require('./doctorEmail.service');
 
 // Email transporter setup
 const transporter = nodemailer.createTransport({
@@ -491,6 +492,25 @@ const sendCallReminders = async () => {
         'Video Call Starting Soon',
         `Your video consultation with Dr. ${doctor?.name || 'your doctor'} starts at ${formatISTTime(appointment.appointmentDateTime)}. Join the call now!`
       );
+
+      // Email reminder to doctor (~10 min before, paid appointments only)
+      if (doctor) {
+        const existingDoctorReminder = await Notification.findOne({
+          where: { userId: doctor.id, type: 'doctor_call_reminder', referenceId: appointment.id },
+        });
+        if (!existingDoctorReminder) {
+          await Notification.create({
+            userId: doctor.id,
+            senderId: patient.id,
+            title: 'Consultation Starting Soon',
+            message: `Your consultation is scheduled at ${formatISTTime(appointment.appointmentDateTime)}. Please be ready to join the video call.`,
+            type: 'doctor_call_reminder',
+            referenceId: appointment.id,
+            isRead: false,
+          });
+          await doctorEmailService.notifyDoctorCallReminder(appointment);
+        }
+      }
     }
 
     for (const appointment of starting) {

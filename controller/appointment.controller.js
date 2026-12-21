@@ -10,6 +10,7 @@ const twilio = require('twilio');
 const { AccessToken } = twilio.jwt;
 const { VideoGrant } = AccessToken;
 const shiprocketService = require("../services/shiprocket.service");
+const doctorEmailService = require("../services/doctorEmail.service");
 const sequelize = require("../config/database");
 
 // Parse "YYYY-MM-DD HH:mm:ss" as IST wall-clock time (server runs in UTC).
@@ -383,6 +384,11 @@ exports.AppointmentBooking = async (req, res, next) => {
 
     await transaction.commit();
     console.log("✅ SUCCESS: APPOINTMENT BOOKED!");
+
+    // Notify doctor(s) by email (non-blocking - booking already committed)
+    doctorEmailService.notifyNewAppointment(appointment).catch((emailErr) => {
+      console.error("Doctor appointment email failed:", emailErr.message);
+    });
 
     return res.status(201).json({
       status: 1,

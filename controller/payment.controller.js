@@ -1,5 +1,6 @@
 const Razorpay = require("../config/razorpay");
 const { Appointment, Doctor, Payment, Coupon, Utility } = require("../models");
+const doctorEmailService = require("../services/doctorEmail.service");
 
 const crypto = require("crypto");
 
@@ -242,6 +243,13 @@ exports.razorpayWebhook = async (req, res) => {
           );
 
           console.log("Appointment Updated :", payment.appointmentId);
+
+          // Notify doctor by email that payment was received
+          doctorEmailService
+            .notifyPaymentReceived(payment.appointmentId, payment)
+            .catch((emailErr) => {
+              console.error("Doctor payment email failed:", emailErr.message);
+            });
         }
 
         break;
