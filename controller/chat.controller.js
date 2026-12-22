@@ -1,4 +1,4 @@
-const { ChatMessage, User, Appointment, Doctor, Patient } = require("../models");
+const { ChatMessage, User, Appointment, Doctor, Patient, Consultation } = require("../models");
 const { Op, literal, fn, col } = require("sequelize");
 const sequelize = require("../config/database").sequelize;
 const admin = require("../config/firebase");
@@ -466,10 +466,53 @@ exports.getChatHistoryByAppointments = async (req, res) => {
       ? appointments.some(a => a.status === "paid")
       : appointments.some(a => ["accepted", "payment_pending", "paid"].includes(a.status));
 
+    // Past appointments: for doctors, show ALL of this patient's past
+    // appointments including ones with other doctors (top of chat).
+    let pastAppointments = [];
+    if (req.user.role === "doctor") {
+      const pastApts = await Appointment.findAll({
+        where: {
+          patientId: patientId,
+          status: { [Op.in]: ["completed", "cancelled", "rejected"] }
+        },
+        include: [
+          {
+            model: Doctor,
+            as: "doctor",
+            attributes: ["id"],
+            include: [{ model: User, as: "user", attributes: ["id", "name"] }]
+          }
+        ],
+        order: [["appointmentDateTime", "DESC"]],
+        limit: 20
+      });
+
+      const pastAptIds = pastApts.map(a => a.id);
+      const pastConsultations = pastAptIds.length
+        ? await Consultation.findAll({
+            where: { appointmentId: { [Op.in]: pastAptIds } },
+            attributes: ["appointmentId", "status"]
+          })
+        : [];
+      const consultationStatusMap = new Map(pastConsultations.map(c => [c.appointmentId, c.status]));
+
+      pastAppointments = pastApts.map(a => ({
+        id: a.id,
+        appointmentId: a.appointmentId,
+        appointmentDateTime: a.appointmentDateTime,
+        status: a.status,
+        reason: a.reason,
+        doctorName: a.doctor?.user?.name || null,
+        isOwn: a.doctorId === doctorId,
+        consultationStatus: consultationStatusMap.get(a.id) || null
+      }));
+    }
+
     return res.status(200).json({
       status: 1,
       message: "Chat history by appointments retrieved successfully",
       canSendMessage,
+      pastAppointments,
       data: appointmentConversations
     });
   } catch (error) {
