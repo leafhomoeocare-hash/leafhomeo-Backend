@@ -459,9 +459,17 @@ exports.getChatHistoryByAppointments = async (req, res) => {
       }
     );
 
+    // Whether the current user can send messages in this chat.
+    // Patient: needs a paid appointment. Doctor: needs an accepted or later
+    // appointment (pending requests and fully completed histories are read-only).
+    const canSendMessage = req.user.role === "patient"
+      ? appointments.some(a => a.status === "paid")
+      : appointments.some(a => ["accepted", "payment_pending", "paid"].includes(a.status));
+
     return res.status(200).json({
       status: 1,
       message: "Chat history by appointments retrieved successfully",
+      canSendMessage,
       data: appointmentConversations
     });
   } catch (error) {
