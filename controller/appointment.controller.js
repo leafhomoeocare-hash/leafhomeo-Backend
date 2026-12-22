@@ -1039,11 +1039,32 @@ exports.AppointmentDetails = async (req, res) => {
             },
           ],
         },
+        {
+          model: Patient,
+          as: "patient",
+          attributes: ["id", "userId"],
+          include: [
+            {
+              model: User,
+              as: "user",
+              attributes: ["id", "name", "mobile", "image"],
+            },
+          ],
+        },
       ],
     });
 
     if (!appointment) {
       return res.status(404).json({ status: 0, message: "Appointment not found" });
+    }
+
+    // For doctors viewing an appointment that belongs to another doctor
+    // (e.g. past appointments shown in chat), flag it so the UI can
+    // hide action buttons like Accept/Reject.
+    let isOwnAppointment = true;
+    if (req.user.role === "doctor") {
+      const ownDoctor = await Doctor.findOne({ where: { userId: req.user.id }, attributes: ["id"] });
+      isOwnAppointment = !!ownDoctor && appointment.doctorId === ownDoctor.id;
     }
 
     // Check if review already exists for this appointment
@@ -1086,7 +1107,17 @@ exports.AppointmentDetails = async (req, res) => {
       trackerId: appointment.trackerId,
       trackingUrl: appointment.trackingUrl,
       courierName: appointment.courierName,
-      hasReviewed: !!existingReview
+      hasReviewed: !!existingReview,
+      isOwnAppointment,
+      patient: appointment.patient
+        ? {
+            id: appointment.patient.id,
+            userId: appointment.patient.userId,
+            name: appointment.patient.user?.name || null,
+            mobile: appointment.patient.user?.mobile || null,
+            image: appointment.patient.user?.image || null,
+          }
+        : null
 
     };
 
