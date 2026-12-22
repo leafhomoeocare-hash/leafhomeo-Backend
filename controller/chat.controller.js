@@ -372,10 +372,10 @@ exports.getChatHistoryByAppointments = async (req, res) => {
       order: [["appointmentDateTime", "ASC"]] // Oldest first
     });
 
-    // Find the most recent active appointment (current) - completed
-    // appointments never count as current
+    // Find the most recent accepted/active appointment (current).
+    // Pending requests and completed appointments never count as current.
     const currentAppointment = appointments
-      .filter(apt => ["pending", "accepted", "payment_pending", "paid"].includes(apt.status))
+      .filter(apt => ["accepted", "payment_pending", "paid"].includes(apt.status))
       .sort((a, b) => new Date(b.appointmentDateTime) - new Date(a.appointmentDateTime))[0];
 
     // For each appointment, fetch the messages
@@ -941,9 +941,10 @@ exports.sendMessage = async (req, res) => {
     }
 
     // Patient -> Doctor chat requires an active paid appointment.
-    // Doctor -> Patient chat requires an active (non-completed) appointment.
-    // Once all appointments are completed/cancelled/rejected, chat closes
-    // for both until a new appointment is created. Admin chats unrestricted.
+    // Doctor -> Patient chat requires an appointment the doctor has
+    // accepted (pending requests can't be chatted). Once all appointments
+    // are completed/cancelled/rejected, chat closes for both until a new
+    // appointment is accepted. Admin chats unrestricted.
     const receiverUser = await User.findByPk(parseInt(receiverId, 10), { attributes: ["id", "role"] });
     const isPatientToDoctor = req.user.role === "patient" && receiverUser?.role === "doctor";
     const isDoctorToPatient = req.user.role === "doctor" && receiverUser?.role === "patient";
@@ -967,7 +968,7 @@ exports.sendMessage = async (req, res) => {
         ? await Appointment.findOne({
             where: isPatientToDoctor
               ? { ...whereBase, status: "paid" }
-              : { ...whereBase, status: ["pending", "accepted", "payment_pending", "paid"] },
+              : { ...whereBase, status: ["accepted", "payment_pending", "paid"] },
             order: [["appointmentDateTime", "DESC"]]
           })
         : null;

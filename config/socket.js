@@ -111,8 +111,8 @@ const initSocket = (server) => {
             }
           }
         } else if (socket.user.role === "doctor") {
-          // Doctor can message patient without payment, but only while an
-          // appointment is active (not completed/cancelled/rejected)
+          // Doctor can message patient without payment, but only after
+          // accepting the appointment (pending requests are excluded)
           const receiverUser = await User.findByPk(numericReceiverId);
           if (receiverUser && receiverUser.role === "patient") {
             const doctor = await Doctor.findOne({ where: { userId } });
@@ -123,7 +123,7 @@ const initSocket = (server) => {
                 where: {
                   patientId: patient.id,
                   doctorId: doctor.id,
-                  status: ["pending", "accepted", "payment_pending", "paid"]
+                  status: ["accepted", "payment_pending", "paid"]
                 }
               });
               if (!activeAppointment) {
