@@ -240,7 +240,7 @@ exports.HomePage = async (req, res) => {
     const userId = req.user.id;
     console.log(userId,"USERID");
 const patient = await Patient.findOne({
-  where: { userId },
+  where: { userId, isDeleted: false },
   attributes: ["id"],
 });
 
@@ -269,15 +269,19 @@ if (!patient) {
         appointmentDateTime: {
           [Op.gte]: new Date(),
         },
-        status: "paid",
+        status: {
+          [Op.notIn]: [
+            "cancelled",
+            "completed",
+            "rejected"
+          ]
+        }
       },
-      order: [["appointmentDateTime", "ASC"]],
-      limit: 5,
       include: [
         {
           model: Doctor,
           as: "doctor",
-          attributes: ["id", "specialization", "experience"],
+          attributes: ["id", "userId", "specialization", "experience", "qualification", "consultationFee"],
           include: [
             {
               model: User,
@@ -287,6 +291,7 @@ if (!patient) {
           ],
         },
       ],
+      order: [["appointmentDateTime", "ASC"]],
     });
     console.log(appointments,"Appointment");
     
